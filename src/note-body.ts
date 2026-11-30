@@ -107,3 +107,49 @@ export function addToBody(content: string, a: BodyAdditions): string {
 	}
 	return out;
 }
+
+/**
+ * '## 제목' 섹션에서 key가 든 줄을 line으로 바꾼다. 그런 줄이 없으면 섹션 끝에 넣고,
+ * 섹션이 없으면 노트 끝에 섹션을 만든다. 같은 작품을 다시 기록해도 줄이 늘지 않는다.
+ * headings: 찾을 제목들 (첫 번째가 새로 만들 때 쓰는 제목). 언어를 바꾼 뒤에도 예전 언어의 섹션을 이어 쓴다.
+ */
+export function upsertSectionLine(content: string, headings: string | string[], key: string, line: string): string {
+	const names = (Array.isArray(headings) ? headings : [headings]).filter(Boolean);
+	const lines = content.split("\n");
+	const start = bodyStart(lines);
+	const re = new RegExp(`^##\\s+(${names.map(escapeRe).join("|")})\\s*$`);
+	let h = -1;
+	for (let i = start; i < lines.length; i++) {
+		if (re.test(lines[i])) {
+			h = i;
+			break;
+		}
+	}
+	if (h === -1) return insertIntoSection(content, names, names[0], line);
+
+	let end = lines.length;
+	for (let i = h + 1; i < lines.length; i++) {
+		if (/^#{1,2}\s/.test(lines[i])) {
+			end = i;
+			break;
+		}
+	}
+	for (let i = h + 1; i < end; i++) {
+		if (lines[i].includes(key)) {
+			lines[i] = line;
+			return lines.join("\n");
+		}
+	}
+	// 섹션 안의 마지막 내용 줄 바로 다음에 넣는다 (목록이 이어지도록 빈 줄 없이).
+	let last = end;
+	while (last > h + 1 && lines[last - 1].trim() === "") last--;
+	const out = [...lines.slice(0, last)];
+	if (last === h + 1) out.push("");
+	out.push(line);
+	const rest = lines.slice(last);
+	// 바로 다음이 제목이면 빈 줄 하나를 둔다. 파일 끝이면 줄바꿈으로 끝낸다.
+	if (rest.length && rest[0].trim() !== "") out.push("");
+	out.push(...rest);
+	if (!rest.length) out.push("");
+	return out.join("\n");
+}

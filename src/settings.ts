@@ -35,6 +35,10 @@ export interface MediaDiarySettings {
 	/** 비어 있으면 화면 언어의 기본 템플릿을 쓴다. */
 	templates: Record<MediaGroup, string>;
 	overwriteFrontmatter: boolean;
+	/** 별점을 날짜와 함께 저장하면 데일리 노트에 한 줄 남긴다. */
+	dailyEnabled: boolean;
+	/** 비어 있으면 화면 언어의 기본 제목 */
+	dailyHeading: string;
 	lastType: MediaType;
 }
 
@@ -54,6 +58,8 @@ export const DEFAULT_SETTINGS: MediaDiarySettings = {
 	reviewAfterCreate: true,
 	templates: { video: "", comic: "", music: "" },
 	overwriteFrontmatter: false,
+	dailyEnabled: false,
+	dailyHeading: "",
 	lastType: "movie",
 };
 
@@ -93,7 +99,7 @@ export class MediaDiarySettingTab extends PluginSettingTab {
 		if (typeof v === "string") {
 			if (key === "folder" || key.startsWith("sub_")) v = v.trim().replace(/^\/+|\/+$/g, "");
 			else if (key === "fileNameTemplate") v = v.trim() ? v : DEFAULT_FILENAME_TEMPLATE;
-			else if (key === "tmdbKey") v = v.trim();
+			else if (key === "tmdbKey" || key === "dailyHeading") v = v.trim().replace(/^#+\s*/, "");
 		}
 		if (key.startsWith("sub_")) {
 			const type = key.slice(4) as MediaType;
@@ -244,6 +250,23 @@ export class MediaDiarySettingTab extends PluginSettingTab {
 			],
 		};
 
+		const daily: SettingDefinitionGroup = {
+			type: "group",
+			heading: t("set.daily"),
+			items: [
+				{
+					name: t("set.dailyEnabled"),
+					desc: t("set.dailyEnabledDesc"),
+					control: { type: "toggle", key: "dailyEnabled" },
+				},
+				{
+					name: t("set.dailyHeading"),
+					desc: t("set.dailyHeadingDesc"),
+					control: { type: "text", key: "dailyHeading", placeholder: t("daily.heading") },
+				},
+			],
+		};
+
 		const currentNote: SettingDefinitionGroup = {
 			type: "group",
 			heading: t("set.currentNote"),
@@ -294,7 +317,7 @@ export class MediaDiarySettingTab extends PluginSettingTab {
 			],
 		};
 
-		return [general, keys, search, newNote, templates, currentNote, variables, credits];
+		return [general, keys, search, newNote, daily, templates, currentNote, variables, credits];
 	}
 
 	// ── Custom rows ─────────────────────────

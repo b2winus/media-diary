@@ -3,6 +3,7 @@ import { MediaGroup, MediaType, groupOf } from "../types";
 import { StatusKey, asMediaType, parseStatus, statusKeys, statusLabel } from "../status";
 import { todayString } from "../template";
 import { addToBody, starString } from "../note-body";
+import { lastWatched } from "../library";
 import { Key, t } from "../i18n";
 
 export interface ReviewDefaults {
@@ -10,6 +11,18 @@ export interface ReviewDefaults {
 	status?: StatusKey;
 	/** "full": 상태·별점·한줄평·문구·메모 / "note": 문구·메모만 */
 	mode?: "full" | "note";
+	/** 별점 창에서 감상 날짜를 기록하며 저장한 뒤 불린다 (데일리 노트 기록용). */
+	onSaved?: (saved: SavedReview) => Promise<void>;
+}
+
+export interface SavedReview {
+	file: TFile;
+	type: MediaType;
+	/** 감상 날짜 기록에 더한 날짜 */
+	date: string;
+	statusText: string;
+	rating: number;
+	oneLiner: string;
 }
 
 /** 0.5 단위로 맞추고 0~5 사이로 자른다. */
@@ -56,6 +69,7 @@ export class ReviewModal extends Modal {
 	private starsEl: HTMLElement | null = null;
 	private ratingText: HTMLElement | null = null;
 	private toggleSetter: ((v: boolean) => void) | null = null;
+	private onSaved: ReviewDefaults["onSaved"];
 	private quoteInput: HTMLTextAreaElement | null = null;
 
 	constructor(app: App, file: TFile, defaults: ReviewDefaults = {}) {
@@ -65,6 +79,7 @@ export class ReviewModal extends Modal {
 		this.type = asMediaType(fm["type"]) ?? defaults.type ?? "movie";
 		this.group = groupOf(this.type);
 		this.mode = defaults.mode ?? "full";
+		this.onSaved = defaults.onSaved;
 		this.status = parseStatus(this.group, fm["status"]) ?? defaults.status ?? "done";
 		this.rating = parseRating(fm["my_rating"]);
 		this.oneLiner = typeof fm["one_liner"] === "string" ? fm["one_liner"] : "";
@@ -242,8 +257,18 @@ export class ReviewModal extends Modal {
 					const prev = Array.isArray(fm["watched_dates"]) ? (fm["watched_dates"] as unknown[]).map(String) : [];
 					if (!prev.includes(date)) prev.push(date);
 					fm["watched_dates"] = prev.sort();
+					// Bases에서 최근 감상순으로 정렬할 수 있도록 가장 최근 날짜를 따로 둔다.
+					fm["last_watched"] = lastWatched(prev);
 				}
 			});
+			if (addDate && this.onSaved) {
+				try {
+					await this.onSaved({ file: this.file, type: this.type, date, statusText, rating, oneLiner });
+				} catch (err) {
+					// 데일리 노트 기록이 실패해도 별점 저장은 이미 끝났다.
+					console.error("[Media Diary]", err);
+				}
+			}
 		}
 
 		if (hasBody) {

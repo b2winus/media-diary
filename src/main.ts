@@ -1,4 +1,11 @@
-import { MarkdownView, Notice, Plugin, TFile, TFolder, normalizePath } from "obsidian";
+import { MarkdownView, Notice, Plugin, TFile, TFolder, normalizePath, parseYaml, stringifyYaml } from "obsidian";
+import { DiaryEntry, entryFromFrontmatter, lastWatched, yearsWithEntries } from "./library";
+import { baseFileNames, baseFileText, buildBaseConfig, mergeBaseConfig } from "./bases";
+import { buildRecap, newRecapNote, relabelRecapTitle, replaceRecapBlock } from "./recap";
+import { getOrCreateDailyNote, readDailyConfig } from "./daily-note";
+import { starString, upsertSectionLine } from "./note-body";
+import { ReviewDefaults, SavedReview } from "./ui/review-modal";
+import { YearPickModal } from "./ui/year-modal";
 import { DEFAULT_SETTINGS, MediaDiarySettingTab, MediaDiarySettings } from "./settings";
 import { MediaSearchModal } from "./ui/search-modal";
 import { ReviewModal } from "./ui/review-modal";
@@ -7,10 +14,10 @@ import { ContentLang, MediaItem, MediaType, SearchOptions, groupOf } from "./typ
 import { RenderExtras, defaultTemplate, frontmatterFields, isDefaultTemplate, makeFileName, renderTemplate } from "./template";
 import { asMediaType, defaultStatusLabel } from "./status";
 import { DEFAULT_MUSIC_STORE, MUSIC_STORES } from "./providers/itunes";
-import { Key, Lang, getLang, setLanguage, t } from "./i18n";
+import { Key, Lang, MEDIA_LANGS, getLang, setLanguage, t, tFor } from "./i18n";
 
 /** 사용자가 직접 기록하는 값: '작품 정보 채우기'가 절대 덮어쓰지 않는다. */
-const PERSONAL_FIELDS = ["status", "my_rating", "stars", "one_liner", "watched_dates", "title_track", "fav_tracks", "last_chapter"];
+const PERSONAL_FIELDS = ["status", "my_rating", "stars", "one_liner", "watched_dates", "last_watched", "title_track", "fav_tracks", "last_chapter"];
 
 export default class MediaDiaryPlugin extends Plugin {
 	settings!: MediaDiarySettings;
@@ -20,9 +27,12 @@ export default class MediaDiaryPlugin extends Plugin {
 	async onload(): Promise<void> {
 		await this.loadSettings();
 
-		this.ribbonEl = this.addRibbonIcon("clapperboard", t("cmd.create"), () =>
+		// 리본 아이콘은 언어와 상관없는 이름으로 등록한다. Obsidian은 이 이름으로 리본 순서·숨김을 기억하므로,
+		// 언어를 바꿔도 사용자가 정한 자리가 유지된다. 보이는 이름은 applyRibbonLabel이 지금 언어로 바꾼다.
+		this.ribbonEl = this.addRibbonIcon("clapperboard", this.manifest.name, () =>
 			this.openSearch("", this.settings.lastType, (item) => this.createNote(item)),
 		);
+		this.applyRibbonLabel();
 		this.registerCommands();
 
 		this.addSettingTab(new MediaDiarySettingTab(this.app, this));
@@ -30,7 +40,7 @@ export default class MediaDiaryPlugin extends Plugin {
 
 	/** 명령은 등록할 때의 이름으로 남으므로, 언어가 바뀌면 지우고 새 이름으로 다시 등록한다. */
 	private registerCommands(): void {
-		for (const id of ["add-to-diary", "review-current-note", "add-quote-or-memo", "fill-current-note"]) this.removeCommand(id);
+		for (const id of ["add-to-diary", "review-current-note", "add-quote-or-memo", "fill-current-note", "create-views", "year-in-review"]) this.removeCommand(id);
 
 		this.addCommand({
 			id: "add-to-diary",
@@ -44,7 +54,7 @@ export default class MediaDiaryPlugin extends Plugin {
 			checkCallback: (checking: boolean) => {
 				const file = this.app.workspace.getActiveViewOfType(MarkdownView)?.file;
 				if (!file) return false;
-				if (!checking) new ReviewModal(this.app, file).open();
+				if (!checking) this.openReview(file);
 				return true;
 			},
 		});
@@ -55,7 +65,7 @@ export default class MediaDiaryPlugin extends Plugin {
 			checkCallback: (checking: boolean) => {
 				const file = this.app.workspace.getActiveViewOfType(MarkdownView)?.file;
 				if (!file) return false;
-				if (!checking) new ReviewModal(this.app, file, { mode: "note" }).open();
+				if (!checking) this.openReview(file, { mode: "note" });
 				return true;
 			},
 		});
@@ -74,15 +84,215 @@ export default class MediaDiaryPlugin extends Plugin {
 				return true;
 			},
 		});
+		this.addCommand({
+			id: "create-views",
+			name: t("cmd.bases"),
+			callback: () => void this.writeViews(true),
+		});
+
+		this.addCommand({
+			id: "year-in-review",
+			name: t("cmd.recap"),
+			callback: () => this.pickRecapYear(),
+		});
 		this.appliedLang = getLang();
 	}
 
-	/** 화면 언어를 지금 바로 적용한다: 명령 이름, 리본 아이콘 설명. */
+	/**
+	 * 화면 언어를 지금 바로 적용한다: 리본 아이콘 이름, 명령 이름, 모아보기 파일.
+	 * 기본 하위 폴더 이름도 언어를 따르므로, 예전 언어의 폴더가 이미 있으면 그 이름을 고정해
+	 * 새 노트가 다른 폴더로 갈라지지 않게 한다.
+	 */
 	private applyLanguage(): void {
+		const before = this.appliedLang;
 		setLanguage(this.settings.language);
-		if (this.appliedLang === getLang()) return;
-		this.ribbonEl?.setAttr("aria-label", t("cmd.create"));
+		if (before === getLang()) return;
+		if (before) this.keepExistingSubfolders(before);
+		this.applyRibbonLabel();
 		this.registerCommands();
+		void this.writeViews(false).catch((err) => console.error("[Media Diary]", err));
+	}
+
+	/** 리본 아이콘의 보이는 이름 (마우스를 올렸을 때, 오른쪽 클릭 메뉴, 리본 설정) */
+	private applyRibbonLabel(): void {
+		const el = this.ribbonEl;
+		if (!el) return;
+		const label = t("ribbon.label");
+		el.setAttr("aria-label", label);
+		// 오른쪽 클릭 메뉴와 리본 설정은 Obsidian이 따로 기억하는 이름을 쓴다. 바꾸는 공개 API가 없어,
+		// 리본 항목의 구조가 예상과 같을 때만 그 이름을 바꾸고, 다르면 아무것도 건드리지 않는다.
+		const ribbon = (this.app.workspace as unknown as { leftRibbon?: { items?: unknown } }).leftRibbon;
+		const items = ribbon?.items;
+		if (!Array.isArray(items)) return;
+		for (const item of items as unknown[]) {
+			if (!item || typeof item !== "object") continue;
+			const entry = item as { buttonEl?: unknown; title?: unknown };
+			if (entry.buttonEl === el && typeof entry.title === "string") entry.title = label;
+		}
+	}
+
+	private keepExistingSubfolders(previous: Lang): void {
+		if (!this.settings.useSubfolders) return;
+		const base = this.baseFolder();
+		for (const type of Object.keys(this.settings.subfolders) as MediaType[]) {
+			if (this.settings.subfolders[type]) continue;
+			const old = tFor(previous, `sub.${type}` as Key);
+			if (old === this.defaultSubfolder(type)) continue;
+			const path = normalizePath(base ? `${base}/${old}` : old);
+			if (this.app.vault.getAbstractFileByPath(path) instanceof TFolder) this.settings.subfolders[type] = old;
+		}
+	}
+
+	private openReview(file: TFile, defaults: ReviewDefaults = {}): void {
+		new ReviewModal(this.app, file, { ...defaults, onSaved: (saved) => this.logToDailyNote(saved) }).open();
+	}
+
+	/** 보관소의 모든 다이어리 노트 */
+	diaryEntries(): DiaryEntry[] {
+		const out: DiaryEntry[] = [];
+		for (const file of this.app.vault.getMarkdownFiles()) {
+			const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
+			const entry = entryFromFrontmatter(file.path, file.basename, fm);
+			if (entry) out.push(entry);
+		}
+		return out;
+	}
+
+	private baseFolder(): string {
+		return this.settings.folder.trim();
+	}
+
+	private inBase(name: string): string {
+		const folder = this.baseFolder();
+		return normalizePath(folder ? `${folder}/${name}` : name);
+	}
+
+	/** 다이어리 폴더에서 이름 후보 중 처음 찾은 파일 */
+	private findInBase(names: string[]): TFile | null {
+		for (const name of names) {
+			const f = this.app.vault.getAbstractFileByPath(this.inBase(name));
+			if (f instanceof TFile) return f;
+		}
+		return null;
+	}
+
+	/**
+	 * 파일 이름을 지금 언어의 이름으로 바꾸고 최종 이름을 돌려준다.
+	 * 그 이름의 파일이 이미 있으면 그대로 둔다. 링크는 Obsidian이 고친다.
+	 */
+	private async renameToCurrent(file: TFile, wanted: string): Promise<string> {
+		if (file.name === wanted) return file.name;
+		const parent = file.parent?.path ?? "";
+		const target = normalizePath(parent && parent !== "/" ? `${parent}/${wanted}` : wanted);
+		if (this.app.vault.getAbstractFileByPath(target)) return file.name;
+		await this.app.fileManager.renameFile(file, target);
+		return wanted;
+	}
+
+	/**
+	 * 모아보기(.base) 파일을 만들거나 새로 고친다.
+	 * interactive: 명령으로 실행했을 때 (없으면 만들고, 다 되면 연다).
+	 * 언어를 바꿨을 때는 파일이 이미 있을 때만 조용히 새로 고친다.
+	 */
+	async writeViews(interactive: boolean): Promise<void> {
+		const entries = this.diaryEntries();
+		if (interactive) {
+			const filled = await this.backfillLastWatched(entries);
+			if (filled) new Notice(t("bases.backfilled", { count: filled }));
+		}
+		const wanted = `${t("bases.fileName")}.base`;
+		const existing = this.findInBase([wanted, ...baseFileNames()]);
+
+		if (!existing) {
+			if (!interactive) return;
+			const folder = this.baseFolder();
+			if (folder) await this.ensureFolder(folder);
+			const file = await this.app.vault.create(this.inBase(wanted), baseFileText(buildBaseConfig(), stringifyYaml));
+			new Notice(t("bases.created", { name: wanted, count: entries.length }));
+			await this.app.workspace.getLeaf(false).openFile(file);
+			return;
+		}
+
+		const text = await this.app.vault.read(existing);
+		let parsed: unknown;
+		try {
+			parsed = parseYaml(text);
+		} catch {
+			parsed = undefined;
+		}
+		if (text.trim() && (!parsed || typeof parsed !== "object")) {
+			if (interactive) new Notice(t("bases.unreadable", { name: existing.name }));
+			return;
+		}
+		const merged = mergeBaseConfig(parsed, buildBaseConfig());
+		await this.app.vault.process(existing, () => baseFileText(merged, stringifyYaml));
+		const name = await this.renameToCurrent(existing, wanted);
+		new Notice(t("bases.updated", { name }));
+		if (interactive) await this.app.workspace.getLeaf(false).openFile(existing);
+	}
+
+	/** 0.4 이전 노트에는 last_watched가 없다: 감상 날짜에서 채워 정렬이 되게 한다. */
+	private async backfillLastWatched(entries: DiaryEntry[]): Promise<number> {
+		let count = 0;
+		for (const e of entries) {
+			if (!e.watchedDates.length) continue;
+			const file = this.app.vault.getAbstractFileByPath(e.path);
+			if (!(file instanceof TFile)) continue;
+			const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
+			if (fm?.["last_watched"]) continue;
+			await this.app.fileManager.processFrontMatter(file, (f: Record<string, unknown>) => {
+				f["last_watched"] = lastWatched(e.watchedDates);
+			});
+			count++;
+		}
+		return count;
+	}
+
+	private pickRecapYear(): void {
+		const years = yearsWithEntries(this.diaryEntries());
+		if (!years.length) {
+			new Notice(t("recap.noData"));
+			return;
+		}
+		new YearPickModal(this.app, years, (year) => void this.createRecap(year)).open();
+	}
+
+	/** 연말 결산 노트를 만들거나, 이미 있으면(어느 언어로 만들었든) 결산 부분만 새로 고친다. */
+	async createRecap(year: number): Promise<void> {
+		const wanted = `${t("recap.fileName", { year })}.md`;
+		const names = [wanted, ...MEDIA_LANGS.map((l) => `${tFor(l, "recap.fileName", { year })}.md`)];
+		const titles = MEDIA_LANGS.map((l) => tFor(l, "recap.title", { year }));
+		const block = buildRecap(this.diaryEntries(), year);
+
+		const existing = this.findInBase(names);
+		if (existing) {
+			const title = t("recap.title", { year });
+			await this.app.vault.process(existing, (content) => relabelRecapTitle(replaceRecapBlock(content, block), titles, title));
+			const name = await this.renameToCurrent(existing, wanted);
+			new Notice(t("recap.updated", { name: name.replace(/\.md$/, "") }));
+			await this.app.workspace.getLeaf(false).openFile(existing);
+			return;
+		}
+		const folder = this.baseFolder();
+		if (folder) await this.ensureFolder(folder);
+		const file = await this.app.vault.create(this.inBase(wanted), newRecapNote(year, block));
+		new Notice(t("recap.created", { name: file.basename }));
+		await this.app.workspace.getLeaf(false).openFile(file);
+	}
+
+	/** 별점을 날짜와 함께 저장했을 때 그날 데일리 노트에 한 줄 남긴다. */
+	private async logToDailyNote(saved: SavedReview): Promise<void> {
+		if (!this.settings.dailyEnabled) return;
+		const config = await readDailyConfig(this.app);
+		const daily = await getOrCreateDailyNote(this.app, config, saved.date);
+		const key = `[[${saved.file.basename}]]`;
+		const parts = [`- ${saved.statusText} · ${key}`, saved.rating ? starString(saved.rating) : ""].filter(Boolean).join(" ");
+		const line = saved.oneLiner ? `${parts} — ${saved.oneLiner}` : parts;
+		// 직접 정한 제목이 없으면 지금 언어의 기본 제목으로 만들되, 다른 언어로 만든 섹션이 있으면 거기에 이어 쓴다.
+		const custom = this.settings.dailyHeading.trim();
+		const headings = custom ? [custom] : [t("daily.heading"), ...MEDIA_LANGS.map((l) => tFor(l, "daily.heading"))];
+		await this.app.vault.process(daily, (content) => upsertSectionLine(content, headings, key, line));
+		new Notice(t("daily.added", { date: saved.date }));
 	}
 
 	contentLang(): ContentLang {
@@ -160,7 +370,7 @@ export default class MediaDiaryPlugin extends Plugin {
 			await this.app.workspace.getLeaf(false).openFile(file);
 		}
 		if (this.settings.reviewAfterCreate) {
-			new ReviewModal(this.app, file, { type: item.type, status: this.settings.defaultStatus }).open();
+			this.openReview(file, { type: item.type, status: this.settings.defaultStatus });
 		}
 	}
 
