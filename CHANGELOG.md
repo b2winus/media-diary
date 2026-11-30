@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.1
+
+- Changing the interface language now also renames the ribbon icon everywhere it appears: on hover, in its right-click menu, and in the ribbon settings. The icon keeps a language-neutral ID, so its place in your ribbon stays put.
+- The views command is now "Create or refresh". Running it again, or changing the language, rewrites Media Diary's five views and column names in the current language and renames the file to match. Views, formulas, and properties you added yourself are kept.
+- Year in review finds a recap made in the other language, updates its title and file name, and keeps your own text.
+- Daily notes keep using a Media Diary section made in the other language instead of starting a second one.
+- When you switch languages, type folders that already exist under the old language's name (for example 영화 or Movies) keep being used for new notes.
+- Restored the GitHub release workflow and `.gitignore`, which were missing from the repository.
+
+## 0.4.0
+
+- New command: Create Media Diary views (Bases). Makes a base with five views: This year, Top rated, Want to, In progress, and a gallery by type.
+- New command: Create year in review. Recap note with counts by type, average rating, best of the year, five-star titles, rating and monthly charts, top genres, revisits, and one-line reviews. Running it again refreshes only the generated part.
+- Daily notes (off by default): saving a rating with a date adds or updates a line in that day's daily note, using Obsidian's Daily notes folder, format, and template.
+- Notes now keep `last_watched`, the latest viewing date, for sorting. Older notes get it the first time you create the views.
+
 ## 0.2.4
 
 - Fixed album search returning nothing. The default store was Korea, and the Korean iTunes store doesn't sell music, so every album search came back empty. Album search now uses the US store by default; existing settings move there automatically. Korean artists and songs are still found when you search in Korean.

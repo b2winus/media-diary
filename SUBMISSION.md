@@ -21,3 +21,13 @@ cd tools/lint && npm install && npm run lint   # same ESLint rules as the review
 ```
 
 `tools/lint` has its own `package.json` so the review's install of the plugin itself stays small. Its `.npmrc` allows the newer Obsidian types next to the lint plugin.
+
+## Uploading through the GitHub website
+
+The web uploader skips files and folders whose names start with a dot. After uploading, check that these exist in the repository, and add them by hand if not (Add file → Create new file, then type the path):
+
+- `.github/workflows/release.yml` (the Release workflow)
+- `.gitignore`
+- `tools/lint/.npmrc`
+
+Also delete files that no longer belong at the root, such as an old `eslint.config.mjs` or a `dist/` folder.

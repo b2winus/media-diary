@@ -9,6 +9,74 @@ const en = {
 	"cmd.review": "Rate and review the current note",
 	"cmd.fill": "Fill current note's properties with media info",
 	"cmd.note": "Add a quote or memo to the current note",
+	"cmd.bases": "Create or refresh Media Diary views (Bases)",
+	"cmd.recap": "Create year in review",
+	"ribbon.label": "Media Diary: search and add",
+
+	// Bases
+	"bases.comment": "Views made by Media Diary. Running \"Create or refresh views\" or changing the interface language rewrites Media Diary's five views in the current language; views you add yourself are kept.",
+	"bases.fileName": "Media Diary",
+	"bases.col.title": "Title",
+	"bases.col.type": "Type",
+	"bases.col.stars": "Rating",
+	"bases.col.score": "Score",
+	"bases.col.oneLiner": "One-line review",
+	"bases.col.lastWatched": "Last enjoyed",
+	"bases.col.year": "Year",
+	"bases.col.genres": "Genres",
+	"bases.col.status": "Status",
+	"bases.col.lastChapter": "Last chapter",
+	"bases.view.thisYear": "This year",
+	"bases.view.topRated": "Top rated",
+	"bases.view.wantList": "Want to",
+	"bases.view.inProgress": "In progress",
+	"bases.view.gallery": "Gallery by type",
+	"bases.created": "Created {name}. It shows {count} diary notes.",
+	"bases.updated": "Refreshed {name}: Media Diary's views are now in English. Views you added were kept.",
+	"bases.unreadable": "{name} couldn't be read, so it was left as is. Rename or delete it, then run the command again.",
+	"bases.backfilled": "Added last_watched to {count} older notes so they sort by date.",
+
+	// Year in review
+	"recap.pickYear": "Which year?",
+	"recap.noData": "No diary notes with viewing dates yet. Rate something first, then try again.",
+	"recap.title": "{year} in media",
+	"recap.fileName": "{year} Media Year in Review",
+	"recap.created": "Created {name}.",
+	"recap.updated": "Updated {name}. Text outside the generated part was kept.",
+	"recap.notice": "Made by Media Diary. Running \"Create year in review\" again updates only the part between the markers; anything you write outside them stays.",
+	"recap.empty": "Nothing recorded in {year} yet.",
+	"recap.h.summary": "At a glance",
+	"recap.h.byType": "By type",
+	"recap.h.best": "Best of {year}",
+	"recap.h.perfect": "Five stars",
+	"recap.h.distribution": "Ratings",
+	"recap.h.monthly": "Month by month",
+	"recap.h.genres": "Top genres",
+	"recap.h.rewatched": "Revisited",
+	"recap.h.oneLiners": "One-line reviews",
+	"recap.total": "**{count}** titles enjoyed",
+	"recap.rewatchedNote": "({count} revisited)",
+	"recap.avg": "Average rating {stars} {avg} (from {count} rated)",
+	"recap.busiest": "Busiest month: {month} ({count})",
+	"recap.col.type": "Type",
+	"recap.col.count": "Titles",
+	"recap.col.avg": "Average",
+	"recap.col.rating": "Rating",
+	"recap.col.month": "Month",
+	"recap.col.watches": "Times",
+	"recap.titles": "{count}",
+	"recap.times": "{count} times",
+	"month.1": "Jan", "month.2": "Feb", "month.3": "Mar", "month.4": "Apr", "month.5": "May", "month.6": "Jun",
+	"month.7": "Jul", "month.8": "Aug", "month.9": "Sep", "month.10": "Oct", "month.11": "Nov", "month.12": "Dec",
+
+	// Daily note
+	"daily.heading": "Media Diary",
+	"daily.added": "Added to the daily note for {date}.",
+	"set.daily": "Daily notes",
+	"set.dailyEnabled": "Log to the daily note",
+	"set.dailyEnabledDesc": "When you save a rating with a date, add a line such as \"watched · [[Title]] ★★★★½\" to that day's daily note. Uses the folder, date format, and template from Obsidian's Daily notes settings. Saving again updates the same line.",
+	"set.dailyHeading": "Section heading",
+	"set.dailyHeadingDesc": "Lines go under this ## heading in the daily note. It's added if missing. Leave empty to use the default for the interface language; a section made in the other language keeps being used.",
 
 	// note body sections
 	"body.quotes": "Quotes",
@@ -243,6 +311,71 @@ const ko: Record<Key, string> = {
 	"cmd.review": "현재 노트에 별점·감상 남기기",
 	"cmd.fill": "현재 노트 프런트매터에 작품 정보 채우기",
 	"cmd.note": "현재 노트에 문구·메모 추가",
+	"cmd.bases": "미디어 다이어리 보기 만들기·새로 고치기 (Bases)",
+	"cmd.recap": "연말 결산 노트 만들기",
+	"ribbon.label": "미디어 다이어리: 검색해서 추가",
+
+	"bases.comment": "Media Diary가 만든 보기입니다. '보기 만들기·새로 고치기'를 다시 실행하거나 화면 언어를 바꾸면 Media Diary의 보기 다섯 개를 지금 언어로 다시 씁니다. 직접 추가한 보기는 그대로 남습니다.",
+	"bases.fileName": "미디어 다이어리",
+	"bases.col.title": "제목",
+	"bases.col.type": "유형",
+	"bases.col.stars": "별점",
+	"bases.col.score": "점수",
+	"bases.col.oneLiner": "한줄평",
+	"bases.col.lastWatched": "마지막 감상",
+	"bases.col.year": "연도",
+	"bases.col.genres": "장르",
+	"bases.col.status": "상태",
+	"bases.col.lastChapter": "읽은 화",
+	"bases.view.thisYear": "올해 본 작품",
+	"bases.view.topRated": "별점 높은 순",
+	"bases.view.wantList": "보고 싶은 작품",
+	"bases.view.inProgress": "감상 중",
+	"bases.view.gallery": "유형별 갤러리",
+	"bases.created": "{name}을 만들었습니다. 다이어리 노트 {count}개가 보입니다.",
+	"bases.updated": "{name}을 새로 고쳤습니다. Media Diary 보기를 한국어로 바꾸고, 직접 추가한 보기는 그대로 두었습니다.",
+	"bases.unreadable": "{name}을 읽을 수 없어 그대로 두었습니다. 이름을 바꾸거나 지운 뒤 다시 실행하세요.",
+	"bases.backfilled": "날짜순 정렬을 위해 예전 노트 {count}개에 last_watched를 채웠습니다.",
+
+	"recap.pickYear": "몇 년 결산을 만들까요?",
+	"recap.noData": "감상 날짜가 기록된 다이어리 노트가 아직 없습니다. 별점을 먼저 남긴 뒤 다시 실행하세요.",
+	"recap.title": "{year} 미디어 결산",
+	"recap.fileName": "{year} 미디어 결산",
+	"recap.created": "{name}을 만들었습니다.",
+	"recap.updated": "{name}을 새로 고쳤습니다. 직접 쓴 글은 그대로 두었습니다.",
+	"recap.notice": "Media Diary가 만든 결산입니다. '연말 결산 노트 만들기'를 다시 실행하면 표시 사이의 내용만 새로 바뀌고, 바깥에 쓴 글은 그대로 남습니다.",
+	"recap.empty": "{year}년에 기록한 작품이 아직 없습니다.",
+	"recap.h.summary": "한눈에",
+	"recap.h.byType": "유형별",
+	"recap.h.best": "{year} 올해의 작품",
+	"recap.h.perfect": "별 다섯 개",
+	"recap.h.distribution": "별점 분포",
+	"recap.h.monthly": "월별 기록",
+	"recap.h.genres": "많이 본 장르",
+	"recap.h.rewatched": "다시 본 작품",
+	"recap.h.oneLiners": "한줄평 모음",
+	"recap.total": "감상한 작품 **{count}편**",
+	"recap.rewatchedNote": "(다시 본 작품 {count}편 포함)",
+	"recap.avg": "평균 별점 {stars} {avg} (별점 남긴 {count}편 기준)",
+	"recap.busiest": "가장 많이 본 달: {month} ({count}번)",
+	"recap.col.type": "유형",
+	"recap.col.count": "편수",
+	"recap.col.avg": "평균 별점",
+	"recap.col.rating": "별점",
+	"recap.col.month": "월",
+	"recap.col.watches": "감상 횟수",
+	"recap.titles": "{count}편",
+	"recap.times": "{count}번",
+	"month.1": "1월", "month.2": "2월", "month.3": "3월", "month.4": "4월", "month.5": "5월", "month.6": "6월",
+	"month.7": "7월", "month.8": "8월", "month.9": "9월", "month.10": "10월", "month.11": "11월", "month.12": "12월",
+
+	"daily.heading": "미디어 다이어리",
+	"daily.added": "{date} 데일리 노트에 기록했습니다.",
+	"set.daily": "데일리 노트",
+	"set.dailyEnabled": "데일리 노트에 기록하기",
+	"set.dailyEnabledDesc": "날짜와 함께 별점을 저장하면 그날 데일리 노트에 \"봤음 · [[제목]] ★★★★½\" 같은 줄을 남깁니다. Obsidian 데일리 노트 설정의 폴더, 날짜 형식, 템플릿을 그대로 씁니다. 다시 저장하면 같은 줄을 고칩니다.",
+	"set.dailyHeading": "섹션 제목",
+	"set.dailyHeadingDesc": "데일리 노트의 이 ## 제목 아래에 줄을 넣습니다. 없으면 새로 만듭니다. 비워 두면 화면 언어의 기본 제목을 쓰고, 다른 언어로 만든 섹션이 이미 있으면 그 섹션에 이어 씁니다.",
 
 	"body.quotes": "명대사·문구",
 	"body.quotesMusic": "가사·문구",
@@ -458,6 +591,9 @@ const ko: Record<Key, string> = {
 
 const dictionaries: Record<Lang, Record<Key, string>> = { en, ko };
 
+/** 지원하는 화면 언어 */
+export const MEDIA_LANGS: Lang[] = ["ko", "en"];
+
 let current: Lang = "en";
 
 /** Obsidian's display language. */
@@ -475,6 +611,15 @@ export function getLang(): Lang {
 
 export function t(key: Key, vars?: Record<string, string | number>): string {
 	let s = dictionaries[current][key] ?? en[key] ?? key;
+	if (vars) {
+		for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
+	}
+	return s;
+}
+
+/** 지정한 언어의 문구 (지금 화면 언어와 상관없이) */
+export function tFor(lang: Lang, key: Key, vars?: Record<string, string | number>): string {
+	let s = dictionaries[lang][key] ?? en[key] ?? key;
 	if (vars) {
 		for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
 	}

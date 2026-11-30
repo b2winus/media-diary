@@ -17,7 +17,10 @@ Media Diary is Korean-first: Korean titles, broadcasters, streaming services, an
 - **Quotes, lyrics, and memos:** keep favorite lines and free notes in their own sections of the note.
 - **Templates you can edit**, one each for video, comics, and music. Lines whose variables are empty are left out, so a movie note never shows an empty "network" line.
 - **Fill an existing note:** search and add details to a note you already have, without touching your rating or review.
-- Korean and English interface.
+- **See everything at once (Bases):** one command builds a base with *This year*, *Top rated*, *Want to*, *In progress*, and a poster gallery by type.
+- **Year in review:** a note with your count by type, average rating, best of the year, five-star list, ratings and month-by-month charts, top genres, revisits, and one-line reviews.
+- **Daily notes:** optionally log "watched · [[Title]] ★★★★½" to the day's daily note when you save a rating.
+- **Korean and English interface**, or follow Obsidian's language. Switching applies right away to menus, commands, the ribbon icon, and the views file.
 
 ## Getting started
 
@@ -33,6 +36,8 @@ Media Diary is Korean-first: Korean titles, broadcasters, streaming services, an
 | Rate and review the current note | Opens the star rating, status, and one-line review window. |
 | Add a quote or memo to the current note | Opens a small window for a quote, lyric, or memo only. |
 | Fill current note's properties with media info | Adds details to the current note. Your rating, status, and review are kept. |
+| Create or refresh Media Diary views (Bases) | Creates `Media Diary.base` in your diary folder, or refreshes it if it's already there. |
+| Create year in review | Pick a year and get a recap note. Running it again refreshes the generated part and keeps anything you wrote around it. |
 
 ## Rating window
 
@@ -59,6 +64,24 @@ watched_dates: ["2026-10-23"]
 > [!quote] The lead · Ep. 3 · 2026-10-27
 > I'm not a good person, but I want to be.
 ```
+
+## Views, year in review, and daily notes
+
+**Views.** The base shows only notes made by Media Diary. *This year* lists what you enjoyed this year, newest first; *Top rated* sorts by your rating; *Want to* and *In progress* follow the status; the gallery groups posters and covers by type. Run the command again at any time to refresh it: Media Diary rewrites its five views and column names in the current language, and keeps any views, formulas, and properties you added yourself. Requires Obsidian 1.9 or later with the Bases core plugin on. Notes from before 0.4 get a `last_watched` property the first time you run the command, so they sort by date.
+
+**Year in review.** Counts a title in a year when one of its viewing dates falls in that year. A title marked as watched with no viewing date counts in the year its note was created. The recap sits between two markers in the note; write your own reflections above or below them.
+
+**Daily notes.** Turn on *Log to the daily note* in settings. Media Diary uses the folder, date format, and template from Obsidian's Daily notes settings, creates the day's note if needed, and adds the line under a *Media Diary* heading. Saving the same title again on the same day updates its line.
+
+## Language
+
+Choose *English*, *한국어*, or *Follow Obsidian* under **Settings → Media Diary → Interface language**. The change applies at once:
+
+- the ribbon icon's name (on hover, in its right-click menu, and in the ribbon settings), and the command names;
+- the views file: its five views and column names are rewritten, and `미디어 다이어리.base` is renamed `Media Diary.base` (or back);
+- new notes, templates, the year in review, and the daily-note heading.
+
+Existing notes keep the words they were written with, and both languages keep working together: a Korean status like 봤음 counts the same as *watched*, a daily-note section made in the other language keeps being used, and running year in review again renames that year's recap and updates its title. If your type folders already exist in the old language (for example *영화*), Media Diary keeps saving new notes there instead of starting a *Movies* folder.
 
 ## Data sources
 

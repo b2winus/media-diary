@@ -240,6 +240,7 @@ my_rating:
 stars:
 one_liner:
 watched_dates: []
+last_watched:
 created: {{today}}
 tags:
   - media/{{type}}
@@ -302,6 +303,7 @@ stars:
 one_liner:
 last_chapter:
 watched_dates: []
+last_watched:
 created: {{today}}
 tags:
   - media/{{type}}
@@ -356,6 +358,7 @@ one_liner:
 title_track:
 fav_tracks: []
 watched_dates: []
+last_watched:
 created: {{today}}
 tags:
   - media/{{type}}

@@ -38,3 +38,13 @@ export function asMediaType(value: unknown): MediaType | null {
 export function defaultStatusLabel(type: MediaType, pref: "done" | "want"): string {
 	return statusLabel(groupOf(type), pref);
 }
+
+/** 한 상태의 모든 문구 (세 묶음 × 두 언어, 중복 없이). Bases 필터에서 쓴다. */
+export function allStatusLabels(key: StatusKey): string[] {
+	const out: string[] = [];
+	for (const group of ["video", "comic", "music"] as MediaGroup[]) {
+		if (!STATUS_KEYS[group].includes(key)) continue;
+		for (const l of allLabels(statusKey(group, key))) if (!out.includes(l)) out.push(l);
+	}
+	return out;
+}
