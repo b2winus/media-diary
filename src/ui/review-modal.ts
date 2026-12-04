@@ -13,6 +13,8 @@ export interface ReviewDefaults {
 	mode?: "full" | "note";
 	/** 별점 창에서 감상 날짜를 기록하며 저장한 뒤 불린다 (데일리 노트 기록용). */
 	onSaved?: (saved: SavedReview) => Promise<void>;
+	/** 고를 수 있는 감상 키워드 (설정) */
+	keywordOptions?: string[];
 }
 
 export interface SavedReview {
@@ -70,6 +72,8 @@ export class ReviewModal extends Modal {
 	private ratingText: HTMLElement | null = null;
 	private toggleSetter: ((v: boolean) => void) | null = null;
 	private onSaved: ReviewDefaults["onSaved"];
+	private keywordOptions: string[];
+	private keywords: string[];
 	private quoteInput: HTMLTextAreaElement | null = null;
 
 	constructor(app: App, file: TFile, defaults: ReviewDefaults = {}) {
@@ -80,9 +84,12 @@ export class ReviewModal extends Modal {
 		this.group = groupOf(this.type);
 		this.mode = defaults.mode ?? "full";
 		this.onSaved = defaults.onSaved;
+		this.keywordOptions = defaults.keywordOptions ?? [];
 		this.status = parseStatus(this.group, fm["status"]) ?? defaults.status ?? "done";
 		this.rating = parseRating(fm["my_rating"]);
 		this.oneLiner = typeof fm["one_liner"] === "string" ? fm["one_liner"] : "";
+		const saved: unknown = fm["keywords"];
+		this.keywords = Array.isArray(saved) ? saved.map((k) => String(k).trim()).filter(Boolean) : [];
 	}
 
 	onOpen(): void {
@@ -111,6 +118,8 @@ export class ReviewModal extends Modal {
 					.onChange((v) => (this.oneLiner = v));
 				tx.inputEl.addClass("media-diary-oneliner");
 			});
+
+			this.renderKeywords(contentEl);
 		}
 
 		const quoteArea = this.textArea(
@@ -164,6 +173,27 @@ export class ReviewModal extends Modal {
 			if (full) this.starsEl?.focus();
 			else this.quoteInput?.focus();
 		}, 0);
+	}
+
+	/** 감상 키워드: 설정의 목록 + 이 노트에 이미 있는 키워드. 누르면 켜고 끈다. */
+	private renderKeywords(el: HTMLElement): void {
+		const options = [...this.keywordOptions];
+		for (const k of this.keywords) if (!options.includes(k)) options.push(k);
+		if (!options.length) return;
+		const setting = new Setting(el).setName(t("review.keywords")).setDesc(t("review.keywordsDesc"));
+		setting.settingEl.addClass("media-diary-textarea-setting");
+		const row = setting.controlEl.createDiv({ cls: "media-diary-chips" });
+		for (const k of options) {
+			const chip = row.createEl("button", { cls: "media-diary-chip", text: k, attr: { type: "button" } });
+			chip.toggleClass("is-active", this.keywords.includes(k));
+			chip.setAttr("aria-pressed", String(this.keywords.includes(k)));
+			chip.addEventListener("click", () => {
+				const on = !this.keywords.includes(k);
+				this.keywords = on ? [...this.keywords, k] : this.keywords.filter((x) => x !== k);
+				chip.toggleClass("is-active", on);
+				chip.setAttr("aria-pressed", String(on));
+			});
+		}
 	}
 
 	private textArea(
@@ -247,12 +277,15 @@ export class ReviewModal extends Modal {
 			const statusText = statusLabel(this.group, this.status);
 			const rating = this.rating;
 			const oneLiner = this.oneLiner.trim();
+			const keywords = [...this.keywords];
 			const addDate = this.addDate && !!date;
 			await this.app.fileManager.processFrontMatter(this.file, (fm: Record<string, unknown>) => {
 				fm["status"] = statusText;
 				fm["my_rating"] = rating ? rating : null;
 				fm["stars"] = rating ? starString(rating) : null;
 				fm["one_liner"] = oneLiner || null;
+				if (keywords.length) fm["keywords"] = keywords;
+				else delete fm["keywords"];
 				if (addDate) {
 					const prev = Array.isArray(fm["watched_dates"]) ? (fm["watched_dates"] as unknown[]).map(String) : [];
 					if (!prev.includes(date)) prev.push(date);

@@ -1,11 +1,12 @@
 {
   "name": "media-diary",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "본 영화·드라마·웹툰·만화·애니·앨범을 모아 별점과 감상을 기록하는 Obsidian 플러그인",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",
-    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production"
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "test": "node tests/run.mjs"
   },
   "author": "Paul Hong",
   "license": "MIT",
@@ -14,6 +15,7 @@
     "esbuild": "0.21.5",
     "obsidian": "1.14.4",
     "tslib": "^2.6.2",
-    "typescript": "^5.4.5"
+    "typescript": "^5.4.5",
+    "yaml": "^2.9.1"
   }
 }

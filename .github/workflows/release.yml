@@ -1,6 +1,11 @@
-name: Release
+name: Release Obsidian plugin
 
+# When manifest.json on main has a version with no release yet, test, build, and publish
+# a release for it (tag = version, with main.js, manifest.json, styles.css and build provenance).
 on:
+  push:
+    branches: [main]
+    paths: [manifest.json]
   workflow_dispatch:
 
 permissions:
@@ -13,21 +18,40 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Read version
+        id: v
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(node -p "require('./manifest.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "$version" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Release $version already exists — nothing to do."
+          fi
       - uses: actions/setup-node@v4
+        if: steps.v.outputs.exists != 'true'
         with:
-          node-version: 20
+          node-version: "22.x"
           cache: npm
-      - run: npm ci
-      - run: npm run build
+      - if: steps.v.outputs.exists != 'true'
+        run: npm ci
+      - if: steps.v.outputs.exists != 'true'
+        run: npm test
+      - if: steps.v.outputs.exists != 'true'
+        run: npm run build
       - uses: actions/attest-build-provenance@v2
+        if: steps.v.outputs.exists != 'true'
         with:
           subject-path: |
             main.js
             manifest.json
             styles.css
-      - name: Publish release
+      - name: Create release
+        if: steps.v.outputs.exists != 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VERSION=$(node -p "require('./manifest.json').version")
-          gh release create "$VERSION" main.js manifest.json styles.css --title "$VERSION" --generate-notes
+          version="${{ steps.v.outputs.version }}"
+          gh release create "$version" --title="$version" --target "$GITHUB_SHA" --notes-file <(awk "/^## $version\$/{f=1;next} /^## /{f=0} f" CHANGELOG.md) \
+            main.js manifest.json styles.css

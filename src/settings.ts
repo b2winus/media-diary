@@ -15,7 +15,8 @@ import { searchTmdb } from "./providers/tmdb";
 import { DEFAULT_MUSIC_STORE, MUSIC_STORES } from "./providers/itunes";
 import { FolderSuggest } from "./ui/folder-suggest";
 import { DEFAULT_FILENAME_TEMPLATE, TEMPLATE_VARIABLES, defaultTemplate } from "./template";
-import { Key, LangSetting, detectObsidianLanguage, getLang, t } from "./i18n";
+import { Key, LANG_NAMES, LangSetting, detectObsidianLanguage, getLang, t } from "./i18n";
+import { defaultSiteLines } from "./references";
 
 export interface MediaDiarySettings {
 	language: LangSetting;
@@ -39,6 +40,12 @@ export interface MediaDiarySettings {
 	dailyEnabled: boolean;
 	/** 비어 있으면 화면 언어의 기본 제목 */
 	dailyHeading: string;
+	/** 참고 링크 사이트 (한 줄에 `이름 | 주소`). 비어 있으면 화면 언어의 기본 목록 */
+	referenceSites: Record<MediaGroup, string>;
+	/** 감상 키워드 (쉼표로 구분). 비어 있으면 화면 언어의 기본 목록 */
+	keywords: string;
+	/** 연말 결산에 Bookdrop 책(다 읽은 날이 있는 책)도 넣기 */
+	recapBooks: boolean;
 	lastType: MediaType;
 }
 
@@ -60,6 +67,9 @@ export const DEFAULT_SETTINGS: MediaDiarySettings = {
 	overwriteFrontmatter: false,
 	dailyEnabled: false,
 	dailyHeading: "",
+	referenceSites: { video: "", comic: "", music: "" },
+	keywords: "",
+	recapBooks: true,
 	lastType: "movie",
 };
 
@@ -130,9 +140,8 @@ export class MediaDiarySettingTab extends PluginSettingTab {
 						type: "dropdown",
 						key: "language",
 						options: {
-							auto: t("set.languageAuto", { lang: detectObsidianLanguage() === "ko" ? "한국어" : "English" }),
-							en: "English",
-							ko: "한국어",
+							auto: t("set.languageAuto", { lang: LANG_NAMES[detectObsidianLanguage()] }),
+							...LANG_NAMES,
 						},
 					},
 				},
@@ -267,6 +276,55 @@ export class MediaDiarySettingTab extends PluginSettingTab {
 			],
 		};
 
+		const references: SettingDefinitionGroup = {
+			type: "group",
+			heading: t("set.references"),
+			items: [
+				{ name: t("set.references"), desc: t("set.referencesDesc") },
+				...groups.map(
+					(g): SettingDefinition => ({
+						name: t(GROUP_LABEL[g]),
+						render: (setting: Setting) =>
+							this.renderLines(
+								setting,
+								() => defaultSiteLines(getLang(), g),
+								() => this.plugin.settings.referenceSites[g],
+								(v) => {
+									this.plugin.settings.referenceSites[g] = v;
+								},
+								5,
+							),
+					}),
+				),
+			],
+		};
+
+		const review: SettingDefinitionGroup = {
+			type: "group",
+			heading: t("set.reviewGroup"),
+			items: [
+				{
+					name: t("set.keywords"),
+					desc: t("set.keywordsDesc"),
+					render: (setting: Setting) =>
+						this.renderLines(
+							setting,
+							() => t("keywords.default"),
+							() => this.plugin.settings.keywords,
+							(v) => {
+								this.plugin.settings.keywords = v;
+							},
+							2,
+						),
+				},
+				{
+					name: t("set.recapBooks"),
+					desc: t("set.recapBooksDesc"),
+					control: { type: "toggle", key: "recapBooks" },
+				},
+			],
+		};
+
 		const currentNote: SettingDefinitionGroup = {
 			type: "group",
 			heading: t("set.currentNote"),
@@ -317,7 +375,7 @@ export class MediaDiarySettingTab extends PluginSettingTab {
 			],
 		};
 
-		return [general, keys, search, newNote, daily, templates, currentNote, variables, credits];
+		return [general, keys, search, newNote, review, daily, references, templates, currentNote, variables, credits];
 	}
 
 	// ── Custom rows ─────────────────────────
@@ -351,6 +409,36 @@ export class MediaDiarySettingTab extends PluginSettingTab {
 	 * 템플릿 입력칸 + 되돌리기 버튼. 비었거나 기본값과 같으면 ""로 저장해
 	 * 기본 템플릿이 화면 언어를 따라가게 한다.
 	 */
+	/**
+	 * 여러 줄 입력칸 + 되돌리기 버튼. 비었거나 기본값과 같으면 ""로 저장해
+	 * 기본값이 화면 언어를 따라가게 한다 (참고 링크 사이트, 감상 키워드).
+	 */
+	private renderLines(setting: Setting, getDefault: () => string, get: () => string, set: (v: string) => void, rows: number): void {
+		let areaEl: HTMLTextAreaElement | null = null;
+		const save = async (value: string) => {
+			set(value);
+			await this.plugin.saveSettings();
+		};
+		setting.settingEl.addClass("media-diary-template-setting");
+		setting.addExtraButton((b) =>
+			b
+				.setIcon("rotate-ccw")
+				.setTooltip(t("set.reset"))
+				.onClick(() => {
+					if (areaEl) areaEl.value = getDefault();
+					void save("");
+				}),
+		);
+		setting.addTextArea((ta) => {
+			areaEl = ta.inputEl;
+			ta.inputEl.rows = rows;
+			ta.inputEl.addClass("media-diary-template-area");
+			ta.setValue(get() || getDefault()).onChange((v) => {
+				void save(!v.trim() || v.trim() === getDefault().trim() ? "" : v);
+			});
+		});
+	}
+
 	private renderTemplate(setting: Setting, group: MediaGroup): void {
 		let areaEl: HTMLTextAreaElement | null = null;
 		const getDefault = () => defaultTemplate(group, getLang());

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+
+- New interface languages: Chinese (Simplified), Japanese, French, and Spanish. Menus, commands, the ribbon icon, settings, default templates, the views file, the year in review, and the daily-note heading all follow the chosen language, and notes written in any language keep working together.
+- Episode and chapter progress for series, anime, webtoons, and manga. "Record episode or chapter" picks a season and episode (with titles from TMDB for series) and can add a rating and a note as a row in the note's log table. "Mark next episode or chapter as seen (+1)" moves on by one. Reaching the end of a finished work marks it as watched or read and logs the date.
+- "Link original work or adaptation" connects a webtoon or manga with its drama or film: `based_on` on the adaptation, `adaptations` on the original, `related` between works of the same kind.
+- Reference links: new notes get a References section with search links to review and info sites for your language. Choose the sites in settings, or refresh the section with "Insert or refresh reference links".
+- Keywords: pick keyword chips in the rating window; they're saved as a `keywords` list. The choices can be edited in settings.
+- Year in review now includes books you finished that year, from Bookdrop or from notes tagged `book` or with an ISBN. Can be turned off.
+- Releases are published automatically when the version changes, after the test suite (`npm test`) passes.
+
 ## 0.4.1
 
 - Changing the interface language now also renames the ribbon icon everywhere it appears: on hover, in its right-click menu, and in the ribbon settings. The icon keeps a language-neutral ID, so its place in your ribbon stays put.

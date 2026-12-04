@@ -1,6 +1,6 @@
 import { Key, t } from "./i18n";
 import { MEDIA_TYPES, MediaType } from "./types";
-import { DiaryEntry, datesInYear, lastWatched } from "./library";
+import { BookEntry, DiaryEntry, datesInYear, lastWatched } from "./library";
 import { starString } from "./note-body";
 
 export const RECAP_START = "%% media-diary-recap:start %%";
@@ -44,15 +44,23 @@ function line(w: Watched): string {
 	return w.entry.oneLiner ? `${parts} — ${w.entry.oneLiner}` : parts;
 }
 
-/** 결산 본문 (시작·끝 표시 포함). 그해 기록이 없으면 그 사실만 적는다. */
-export function buildRecap(entries: DiaryEntry[], year: number): string {
+/** 결산 본문 (시작·끝 표시 포함). 그해 기록이 없으면 그 사실만 적는다. books: Bookdrop 책 노트 (다 읽은 날이 있는 것) */
+export function buildRecap(entries: DiaryEntry[], year: number, books: BookEntry[] = []): string {
 	const watched: Watched[] = entries
 		.map((entry) => ({ entry, dates: datesInYear(entry, year) }))
 		.filter((w) => w.dates.length > 0);
+	const read = books
+		.filter((b) => b.finished.startsWith(`${year}-`))
+		.sort((a, b) => b.rating - a.rating || b.finished.localeCompare(a.finished));
 
 	const out: string[] = [RECAP_START, `> [!info] ${t("recap.notice")}`, ""];
-	if (!watched.length) {
+	if (!watched.length && !read.length) {
 		out.push(t("recap.empty", { year }), "", RECAP_END);
+		return out.join("\n");
+	}
+	if (!watched.length) {
+		out.push(`## ${t("recap.h.summary")}`, "", `- ${t("recap.booksTotal", { count: read.length })}`, "");
+		out.push(...bookSection(read), RECAP_END);
 		return out.join("\n");
 	}
 
@@ -68,6 +76,7 @@ export function buildRecap(entries: DiaryEntry[], year: number): string {
 	out.push(`- ${t("recap.total", { count: watched.length })}${rewatched.length ? ` ${t("recap.rewatchedNote", { count: rewatched.length })}` : ""}`);
 	if (rated.length) out.push(`- ${t("recap.avg", { stars: avgStars(overall), avg: overall, count: rated.length })}`);
 	out.push(`- ${t("recap.busiest", { month: t(`month.${busiest + 1}` as Key), count: byMonth[busiest] })}`);
+	if (read.length) out.push(`- ${t("recap.booksTotal", { count: read.length })}`);
 	out.push("");
 
 	// 유형별
@@ -147,8 +156,26 @@ export function buildRecap(entries: DiaryEntry[], year: number): string {
 		}
 	}
 
+	if (read.length) out.push(...bookSection(read));
 	out.push(RECAP_END);
 	return out.join("\n");
+}
+
+/** 올해 읽은 책 (Bookdrop): 별점 높은 순, 같으면 최근에 다 읽은 순 */
+function bookSection(read: BookEntry[]): string[] {
+	const rated = read.filter((b) => b.rating > 0);
+	const out = [`## ${t("recap.h.books")}`, ""];
+	if (rated.length) {
+		const a = avg(rated.map((b) => b.rating));
+		out.push(t("recap.booksAvg", { count: read.length, stars: avgStars(a), avg: a }), "");
+	}
+	for (const b of read) {
+		const by = b.authors.length ? ` (${b.authors.slice(0, 2).join(", ")})` : "";
+		const head = [`[[${b.basename}]]${by}`, ratingText(b.rating)].filter(Boolean).join(" ");
+		out.push(`- ${b.oneLiner ? `${head} — ${b.oneLiner}` : head}`);
+	}
+	out.push("");
+	return out;
 }
 
 /** 기존 결산 노트의 표시 사이만 새 결산으로 바꾼다. 표시가 없으면 끝에 붙인다. 바깥에 쓴 글은 그대로 둔다. */

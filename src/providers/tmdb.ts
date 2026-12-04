@@ -1,5 +1,6 @@
 import { requestUrl } from "obsidian";
 import { MediaItem, MediaType, SearchOptions, emptyItem } from "../types";
+import type { SeasonInfo } from "../progress";
 import { errorDetail, hasHangul, koreanFirst, readJson, uniq } from "./utils";
 import { t } from "../i18n";
 
@@ -185,4 +186,28 @@ export async function detailTmdb(item: MediaItem, opts: SearchOptions): Promise<
 	const extra = movie ? "credits,release_dates,watch/providers,translations" : "credits,content_ratings,watch/providers,translations";
 	const body = await tmdbGet(`/${movie ? "movie" : "tv"}/${item.sourceId}`, { language: langParam(opts), append_to_response: extra }, opts.tmdbKey);
 	return mapTmdbDetail(item.type, body, opts);
+}
+
+/** 드라마의 시즌별 회차 수와 종영 여부 (특별편인 시즌 0은 뺀다) */
+export async function fetchTvSeasons(id: string, opts: SearchOptions): Promise<{ seasons: SeasonInfo[]; ended: boolean }> {
+	const body = await tmdbGet(`/tv/${id}`, { language: langParam(opts) }, opts.tmdbKey);
+	const seasons = arr(body["seasons"])
+		.map((s) => ({ season: Number(s["season_number"]), episodes: Number(s["episode_count"]), name: str(s["name"]) }))
+		.filter((s) => Number.isInteger(s.season) && s.season > 0 && s.episodes > 0);
+	const status = str(body["status"]);
+	return { seasons, ended: status === "Ended" || status === "Canceled" };
+}
+
+export interface EpisodeInfo {
+	episode: number;
+	name: string;
+	airDate: string;
+}
+
+/** 한 시즌의 회차 제목과 방영일 */
+export async function fetchSeasonEpisodes(id: string, season: number, opts: SearchOptions): Promise<EpisodeInfo[]> {
+	const body = await tmdbGet(`/tv/${id}/season/${season}`, { language: langParam(opts) }, opts.tmdbKey);
+	return arr(body["episodes"])
+		.map((e) => ({ episode: Number(e["episode_number"]), name: str(e["name"]), airDate: str(e["air_date"]) }))
+		.filter((e) => Number.isInteger(e.episode) && e.episode > 0);
 }
