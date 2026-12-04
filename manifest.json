@@ -1,10 +1,10 @@
 {
-  "id": "media-diary",
-  "name": "Media Diary",
-  "version": "0.4.1",
-  "minAppVersion": "1.8.7",
-  "description": "Keep a diary of the movies, series, webtoons, manga, anime, and albums you've enjoyed. Search TMDB, AniList, and Apple Music, then rate with half stars and write a one-line review. Korean-first, with full English support.",
-  "author": "Paul Hong",
-  "fundingUrl": "https://buymeacoffee.com/4h9fg59wsgd",
-  "isDesktopOnly": false
+	"id": "media-diary",
+	"name": "Media Diary",
+	"version": "0.5.0",
+	"minAppVersion": "1.8.7",
+	"description": "Keep a diary of the movies, series, webtoons, manga, anime, and albums you've enjoyed. Search TMDB, AniList, and Apple Music, rate with half stars, track episodes, and write reviews. Built around Korean content, in six interface languages.",
+	"author": "Paul Hong",
+	"fundingUrl": "https://buymeacoffee.com/4h9fg59wsgd",
+	"isDesktopOnly": false
 }

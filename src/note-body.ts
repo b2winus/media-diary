@@ -153,3 +153,29 @@ export function upsertSectionLine(content: string, headings: string | string[], 
 	if (!rest.length) out.push("");
 	return out.join("\n");
 }
+
+/**
+ * 섹션 내용을 통째로 바꾼다 (참고 링크처럼 플러그인이 다시 만드는 섹션).
+ * 섹션이 없으면 '메모' 섹션 바로 위에, 메모도 없으면 노트 끝에 만든다.
+ */
+export function replaceSection(content: string, headings: string[], newHeading: string, body: string): string {
+	const lines = content.split("\n");
+	const start = bodyStart(lines);
+	const find = (names: string[]) => {
+		const re = new RegExp(`^##\\s+(${names.map(escapeRe).join("|")})\\s*$`);
+		for (let i = start; i < lines.length; i++) if (re.test(lines[i])) return i;
+		return -1;
+	};
+	const h = find(headings);
+	if (h !== -1) {
+		let end = lines.length;
+		for (let i = h + 1; i < lines.length; i++) if (/^#{1,2}\s/.test(lines[i])) { end = i; break; }
+		const tail = lines.slice(end);
+		return [...lines.slice(0, h + 1), "", ...body.split("\n"), ...(tail.length ? ["", ...tail] : [""])].join("\n");
+	}
+	const memo = find(memoHeadings());
+	if (memo !== -1) {
+		return [...lines.slice(0, memo), `## ${newHeading}`, "", ...body.split("\n"), "", ...lines.slice(memo)].join("\n");
+	}
+	return `${content.replace(/\s+$/, "")}\n\n## ${newHeading}\n\n${body}\n`;
+}

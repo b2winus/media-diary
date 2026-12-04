@@ -1,4 +1,4 @@
-import { Key, Lang, t, tMaybe } from "./i18n";
+import { Key, Lang, MEDIA_LANGS, t, tFor, tMaybe } from "./i18n";
 import { MediaGroup, MediaItem } from "./types";
 import { providerName } from "./providers";
 import { uniq } from "./providers/utils";
@@ -12,12 +12,14 @@ export const TEMPLATE_VARIABLES = [
 	"directors", "cast", "networks", "ott", "ageRating", "episodes", "seasons", "runtime", "studios", "season",
 	"writers", "illustrators", "serialStatus", "chapters", "volumes",
 	"artists", "label", "releaseType", "trackCount", "tracklist",
-	"source", "sourceKey", "status", "today",
+	"source", "sourceKey", "status", "references", "today",
 ] as const;
 
 export interface RenderExtras {
 	/** 새 노트에 넣을 상태 값 (언어에 맞춘 문구) */
 	status: string;
+	/** 참고 링크 목록 (마크다운). 없으면 빈 값 */
+	references?: string;
 }
 
 export function todayString(): string {
@@ -91,6 +93,7 @@ export function itemToValues(item: MediaItem, extras: RenderExtras): Record<stri
 		source: item.source,
 		sourceKey: sourceKey(item),
 		status: extras.status,
+		references: extras.references ?? "",
 		today: todayString(),
 	};
 }
@@ -209,8 +212,10 @@ export function frontmatterFields(item: MediaItem, extras: RenderExtras): Record
 }
 
 // ── 기본 템플릿 ─────────────────────────────
+// 언어마다 따로 두지 않고 하나의 뼈대에 그 언어의 제목을 채운다. @@키@@ 자리에 화면 문구가 들어간다.
 
-const KO_VIDEO = `---
+const SKELETONS: Record<MediaGroup, string> = {
+	video: `---
 type: {{type}}
 title: {{title:json}}
 title_ko: {{titleKo:json}}
@@ -246,36 +251,31 @@ tags:
   - media/{{type}}
 ---
 
-![포스터|180]({{coverUrl}})
+![@@tpl.alt.poster@@|180]({{coverUrl}})
 
 # {{title}}
 
 > {{summary}}
 
-## 줄거리
+## @@tpl.synopsis@@
 
 {{overview}}
 
-## 감상
+## @@tpl.thoughts@@
 
-## 좋았던 장면
+## @@tpl.favScenes@@
 
-## 명대사·문구
+## @@body.quotes@@
 
-## 다시 볼 이유
+## @@tpl.whyAgain@@
 
-## 메모
-`;
+## @@body.references@@
 
-const EN_VIDEO = KO_VIDEO.replace("![포스터|180]", "![poster|180]")
-	.replace("## 줄거리", "## Synopsis")
-	.replace("## 감상", "## Thoughts")
-	.replace("## 좋았던 장면", "## Favorite scenes")
-	.replace("## 명대사·문구", "## Quotes")
-	.replace("## 메모", "## Memo")
-	.replace("## 다시 볼 이유", "## Why I'd watch it again");
+{{references}}
 
-const KO_COMIC = `---
+## @@body.memo@@
+`,
+	comic: `---
 type: {{type}}
 title: {{title:json}}
 title_ko: {{titleKo:json}}
@@ -309,33 +309,29 @@ tags:
   - media/{{type}}
 ---
 
-![표지|160]({{coverUrl}})
+![@@tpl.alt.cover@@|160]({{coverUrl}})
 
 # {{title}}
 
 > {{summary}}
 
-## 소개
+## @@tpl.about@@
 
 {{overview}}
 
-## 감상
+## @@tpl.thoughts@@
 
-## 인상 깊은 장면
+## @@tpl.memorable@@
 
-## 명대사·문구
+## @@body.quotes@@
 
-## 메모
-`;
+## @@body.references@@
 
-const EN_COMIC = KO_COMIC.replace("![표지|160]", "![cover|160]")
-	.replace("## 소개", "## About")
-	.replace("## 감상", "## Thoughts")
-	.replace("## 인상 깊은 장면", "## Memorable moments")
-	.replace("## 명대사·문구", "## Quotes")
-	.replace("## 메모", "## Memo");
+{{references}}
 
-const KO_MUSIC = `---
+## @@body.memo@@
+`,
+	music: `---
 type: {{type}}
 title: {{title:json}}
 title_ko: {{titleKo:json}}
@@ -364,41 +360,48 @@ tags:
   - media/{{type}}
 ---
 
-![앨범 커버|200]({{coverUrl}})
+![@@tpl.alt.album@@|200]({{coverUrl}})
 
 # {{title}}
 
 > {{summary}}
 
-## 수록곡
+## @@tpl.tracks@@
 
 {{tracklist}}
 
-## 감상
+## @@tpl.thoughts@@
 
-## 가사·문구
+## @@body.quotesMusic@@
 
-## 메모
-`;
+## @@body.references@@
 
-const EN_MUSIC = KO_MUSIC.replace("![앨범 커버|200]", "![album cover|200]")
-	.replace("## 수록곡", "## Tracks")
-	.replace("## 감상", "## Thoughts")
-	.replace("## 가사·문구", "## Lyrics & lines")
-	.replace("## 메모", "## Memo");
+{{references}}
 
-const DEFAULTS: Record<Lang, Record<MediaGroup, string>> = {
-	ko: { video: KO_VIDEO, comic: KO_COMIC, music: KO_MUSIC },
-	en: { video: EN_VIDEO, comic: EN_COMIC, music: EN_MUSIC },
+## @@body.memo@@
+`,
 };
+
+function fill(skeleton: string, lang: Lang): string {
+	return skeleton.replace(/@@([\w.]+)@@/g, (_m, key: string) => tFor(lang, key as Key));
+}
+
+/** 0.5 이전 기본 템플릿 (참고 링크 섹션이 없던 것) */
+function legacy(skeleton: string): string {
+	return skeleton.replace("## @@body.references@@\n\n{{references}}\n\n", "");
+}
 
 export const DEFAULT_FILENAME_TEMPLATE = "{{title}} ({{year}})";
 
 export function defaultTemplate(group: MediaGroup, lang: Lang): string {
-	return DEFAULTS[lang][group];
+	return fill(SKELETONS[group], lang);
 }
 
-/** 사용자가 손대지 않은 기본 템플릿인지 */
+/** 사용자가 손대지 않은 기본 템플릿인지 (어느 언어든, 0.5 이전 것이든) */
 export function isDefaultTemplate(value: string): boolean {
-	return Object.values(DEFAULTS).some((g) => Object.values(g).includes(value));
+	return MEDIA_LANGS.some((lang) =>
+		(Object.keys(SKELETONS) as MediaGroup[]).some(
+			(g) => value === fill(SKELETONS[g], lang) || value === fill(legacy(SKELETONS[g]), lang),
+		),
+	);
 }

@@ -87,3 +87,39 @@ export function yearsWithEntries(entries: DiaryEntry[]): number[] {
 export function lastWatched(dates: string[]): string {
 	return [...dates].sort().at(-1) ?? "";
 }
+
+/** 연말 결산에 함께 넣는 책 (Bookdrop 책 노트) */
+export interface BookEntry {
+	path: string;
+	basename: string;
+	title: string;
+	authors: string[];
+	/** 다 읽은 날 (YYYY-MM-DD) */
+	finished: string;
+	rating: number;
+	oneLiner: string;
+}
+
+/** Bookdrop이 없을 때 책 노트를 알아보는 방법: book 태그나 ISBN이 있는 노트 */
+export function looksLikeBookNote(fm: Record<string, unknown> | undefined): boolean {
+	if (!fm) return false;
+	const tags = asList(fm["tags"]).map((t) => t.replace(/^#/, "").toLowerCase());
+	return tags.includes("book") || tags.includes("books") || !!asString(fm["isbn"]);
+}
+
+/** 다 읽은 날이 있는 책 노트만 결산에 들어간다. Media Diary 노트는 책이 아니다. */
+export function bookFromFrontmatter(path: string, basename: string, fm: Record<string, unknown> | undefined): BookEntry | null {
+	if (!fm || entryFromFrontmatter(path, basename, fm)) return null;
+	const finished = asDate(fm["finished"]);
+	if (!finished) return null;
+	const rating = Number(fm["rating"]);
+	return {
+		path,
+		basename,
+		title: asString(fm["title"]) || basename,
+		authors: asList(fm["author"] ?? fm["authors"]),
+		finished,
+		rating: isFinite(rating) && rating > 0 ? Math.min(5, rating) : 0,
+		oneLiner: asString(fm["one_liner"]),
+	};
+}
